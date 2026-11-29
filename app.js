@@ -1,5 +1,5 @@
-import { deal, pocket, undo, viewFor, maxBallsEach } from './game.js';
-import { hostRoom, joinRoom } from './sync.js';
+import { deal, pocket, undo, viewFor, maxBallsEach } from './game.js?v=3';
+import { hostRoom, joinRoom } from './sync.js?v=3';
 
 const $ = id => document.getElementById(id);
 const COLORS = ['#f7c600', '#1f4fd6', '#d62828', '#5b2a86', '#f77f00', '#13803b', '#7a1f1f', '#111'];
