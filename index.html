@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pool Roulette</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <h1>🎱 Pool Roulette</h1>
+  <p id="status" class="status" hidden></p>
+
+  <section id="home" hidden>
+    <button id="btn-host">Host online game</button>
+    <button id="btn-local">One phone (pass &amp; play)</button>
+  </section>
+
+  <section id="setup" hidden>
+    <label>Players <input id="in-players" type="number" inputmode="numeric" min="2" max="15" value="3"></label>
+    <label>Balls each <input id="in-balls" type="number" inputmode="numeric" min="1" value="5"></label>
+    <p id="balls-hint" class="hint"></p>
+    <div id="names"></div>
+    <button id="btn-setup-go">Continue</button>
+    <button class="link" data-go="home">Back</button>
+  </section>
+
+  <section id="join" hidden>
+    <p>Joining room <b id="join-code"></b></p>
+    <label>Your name <input id="in-join-name" maxlength="16" autocomplete="off"></label>
+    <button id="btn-join">Join</button>
+  </section>
+
+  <section id="lobby" hidden>
+    <p>Room <b id="lobby-code"></b> · <span id="lobby-count"></span></p>
+    <div id="host-box">
+      <div id="qr"></div>
+      <a id="invite-link"></a>
+      <button id="btn-share">Share invite link</button>
+    </div>
+    <ul id="lobby-players"></ul>
+    <button id="btn-start" disabled>Start game</button>
+    <p id="lobby-wait" class="hint">Waiting for the host to start…</p>
+    <button class="link" data-leave>Leave</button>
+  </section>
+
+  <section id="reveal" hidden>
+    <p id="reveal-title" class="big"></p>
+    <div id="reveal-balls" class="balls"></div>
+    <button id="btn-reveal"></button>
+  </section>
+
+  <section id="game" hidden>
+    <div id="mine-box">
+      <h2>Your balls</h2>
+      <div id="my-balls" class="balls"></div>
+    </div>
+    <p id="winner" class="winner" hidden></p>
+    <h2>Players</h2>
+    <ul id="players"></ul>
+    <h2>Table <small>tap a ball when it's pocketed</small></h2>
+    <div id="table" class="table"></div>
+    <div class="row">
+      <button id="btn-undo">Undo</button>
+      <button id="btn-new">New round</button>
+    </div>
+    <button class="link" data-leave>Leave game</button>
+  </section>
+</main>
+</body>
+</html>
