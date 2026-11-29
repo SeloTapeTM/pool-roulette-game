@@ -1,5 +1,5 @@
-import { deal, pocket, undo, viewFor, maxBallsEach } from './game.js?v=3';
-import { hostRoom, joinRoom } from './sync.js?v=3';
+import { deal, pocket, undo, viewFor, maxBallsEach } from './game.js?v=4';
+import { hostRoom, joinRoom } from './sync.js?v=4';
 
 const $ = id => document.getElementById(id);
 const COLORS = ['#f7c600', '#1f4fd6', '#d62828', '#5b2a86', '#f77f00', '#13803b', '#7a1f1f', '#111'];
@@ -16,6 +16,7 @@ let link = null;
 let setupMode = null;
 let revealed = false;
 let lastPocketed = new Set();
+let away = false; // true while browsing home/setup with a game in progress
 
 function save() { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
@@ -39,7 +40,26 @@ const el = (tag, cls = '', text = '') => Object.assign(document.createElement(ta
 const li = (text, cls = '') => Object.assign(document.createElement('li'), { textContent: text, className: cls });
 
 // ---------- setup ----------
+const hasGame = () => !!((s.mode === 'local' && s.game) || (s.mode === 'host' && s.room) || (s.mode === 'client' && s.me?.name));
+function goHome() {
+  away = hasGame();
+  $('btn-resume').hidden = !away;
+  $('btn-host').classList.toggle('tonal', away);
+  show('home');
+}
+function resume() {
+  away = false;
+  if (s.mode === 'local') return renderReveal(); // falls through to the game when all revealed
+  if (s.mode === 'host') return s.game ? renderGame() : renderLobby();
+  return s.view ? renderGame() : renderLobby();
+}
 function openSetup(mode) {
+  if (hasGame()) {
+    if (!confirm('Start a new game? This ends your current game on this phone.')) return;
+    try { localStorage.removeItem(KEY); } catch {}
+    location.replace(`${location.pathname}#setup=${mode}`);
+    return location.reload();
+  }
   setupMode = mode;
   $('names').replaceChildren();
   renderSetup();
@@ -109,6 +129,7 @@ function onRevealClick() {
 // ---------- lobby ----------
 const inviteUrl = () => `${location.origin}${location.pathname}#join=${s.code}`;
 function renderLobby() {
+  if (away) return;
   show('lobby');
   const r = s.room ?? { size: '?', players: [] };
   const host = s.mode === 'host';
@@ -139,6 +160,7 @@ async function share() {
 // ---------- game screen ----------
 const currentView = () => (s.mode === 'client' ? s.view : viewFor(s.game, s.mode === 'host' ? s.me.id : null));
 function renderGame() {
+  if (away) return;
   const v = currentView();
   if (!v) return;
   show('game');
@@ -271,15 +293,19 @@ $('btn-start').onclick = startGame;
 $('btn-reveal').onclick = onRevealClick;
 $('btn-undo').onclick = () => { if (confirm('Undo the last pocketed ball?')) act({ type: 'undo' }); };
 $('btn-new').onclick = newRound;
-document.querySelectorAll('[data-go="home"]').forEach(b => { b.onclick = () => show('home'); });
+document.querySelectorAll('[data-go="home"]').forEach(b => { b.onclick = goHome; });
+$('home-link').onclick = e => { e.preventDefault(); goHome(); };
+$('btn-resume').onclick = resume;
 document.querySelectorAll('[data-leave]').forEach(b => { b.onclick = leave; });
 
 (function boot() {
   const saved = load();
   if (saved) s = { ...s, ...saved };
-  if (s.mode === 'local' && s.game) return renderReveal(); // renderReveal falls through to the game when all revealed
-  if (s.mode === 'host' && s.room) { startHosting(); return s.game ? renderGame() : renderLobby(); }
-  if (s.mode === 'client' && s.me?.name) { startClient(); return s.view ? renderGame() : renderLobby(); }
+  const setupMode = location.hash.match(/setup=(host|local)/)?.[1];
+  if (setupMode) { history.replaceState(null, '', location.pathname); if (!hasGame()) return openSetup(setupMode); }
+  if (s.mode === 'host' && s.room) startHosting();
+  if (s.mode === 'client' && s.me?.name) startClient();
+  if (hasGame()) return resume();
   if (joinCode) {
     s = { ...s, mode: 'client', code: joinCode, me: { id: uid(), name: '' } };
     $('join-code').textContent = joinCode;
