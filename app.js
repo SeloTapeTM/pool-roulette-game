@@ -15,6 +15,7 @@ let s = { mode: null, me: null, code: null, room: null, game: null, view: null, 
 let link = null;
 let setupMode = null;
 let revealed = false;
+let lastPocketed = new Set();
 
 function save() { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
@@ -34,6 +35,7 @@ function ballEl(n) {
   return el;
 }
 const renderBalls = (box, balls) => box.replaceChildren(...balls.map(ballEl));
+const el = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
 const li = (text, cls = '') => Object.assign(document.createElement('li'), { textContent: text, className: cls });
 
 // ---------- setup ----------
@@ -143,12 +145,23 @@ function renderGame() {
   const nameOf = id => v.players.find(p => p.id === id)?.name ?? 'neutral';
   $('mine-box').hidden = s.mode === 'local';
   renderBalls($('my-balls'), v.myBalls);
-  $('players').replaceChildren(...v.players.map(p =>
-    li(`${p.name}${p.id === s.me?.id ? ' (you)' : ''} — ${p.left} left`,
-       p.id === v.winner ? 'won' : p.left === 0 ? 'out' : '')));
+  $('players').replaceChildren(...v.players.map(p => {
+    const row = li('', 'player' + (p.id === v.winner ? ' won' : p.left === 0 ? ' out' : ''));
+    const name = el('span', 'pname', (p.id === v.winner ? '🏆 ' : '') + p.name);
+    name.append(el('span', 'sr', ` — ${p.left} left`));
+    if (p.id === s.me?.id) name.append(el('span', 'you', ' (you)'));
+    const beads = el('span', 'beads');
+    beads.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < (v.ballsEach ?? p.left); i++) beads.append(el('i', i < p.left ? '' : 'off'));
+    row.append(name, beads);
+    return row;
+  }));
   $('winner').hidden = !v.winner;
   $('winner').textContent = v.winner ? `🏆 ${nameOf(v.winner)} wins!` : '';
   const pocketed = new Map(v.pocketed.map(x => [x.ball, x.owner]));
+  const justSunk = v.pocketed.at(-1)?.ball;
+  const animate = justSunk != null && !lastPocketed.has(justSunk) && lastPocketed.size === v.pocketed.length - 1;
+  lastPocketed = new Set(pocketed.keys());
   $('table').replaceChildren(...Array.from({ length: 15 }, (_, i) => {
     const n = i + 1;
     const cell = document.createElement('button');
@@ -157,7 +170,9 @@ function renderGame() {
     if (pocketed.has(n)) {
       cell.classList.add('pocketed');
       cell.disabled = true;
-      cell.append(Object.assign(document.createElement('small'), { textContent: nameOf(pocketed.get(n)) }));
+      const owner = pocketed.get(n);
+      cell.append(el('small', owner == null ? 'neutral' : '', nameOf(owner)));
+      if (animate && n === justSunk) { const g = ballEl(n); g.classList.add('ghost'); cell.append(g); }
     } else {
       cell.disabled = !!v.winner;
       cell.onclick = () => { if (confirm(`Ball ${n} was pocketed?`)) act({ type: 'pocket', ball: n }); };
@@ -272,3 +287,10 @@ document.querySelectorAll('[data-leave]').forEach(b => { b.onclick = leave; });
   }
   show('home');
 })();
+
+// home: racked balls (8-ball rack order)
+$('rack').replaceChildren(...[[1], [9, 2], [10, 8, 3], [11, 7, 14, 4], [5, 13, 15, 6, 12]].map(row => {
+  const r = document.createElement('div');
+  r.append(...row.map(ballEl));
+  return r;
+}));

@@ -44,6 +44,7 @@ assert.equal(pocket(s, 5), s, 'no pocketing after a win');
   const fresh = { ...s, pocketed: [] };
   const v = viewFor(fresh, 'b');
   assert.deepEqual(v.myBalls, [3, 4]);
+  assert.equal(v.ballsEach, 2);
   assert.equal('owners' in v, false);
   assert.deepEqual(v.pocketed, []);
   assert.deepEqual(v.players.map(p => p.left), [2, 2, 2]);

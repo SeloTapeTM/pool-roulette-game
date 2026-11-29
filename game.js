@@ -47,6 +47,7 @@ export function viewFor(state, playerId) {
     players: state.players.map(p => ({ id: p.id, name: p.name, left: ballsLeft(state, p.id) })),
     pocketed: state.pocketed.map(b => ({ ball: b, owner: state.owners[b] })),
     winner: winner(state),
+    ballsEach: state.ballsEach,
     myBalls: playerId == null ? [] : ballsOf(state, playerId),
   };
 }

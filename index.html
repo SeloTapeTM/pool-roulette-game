@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pool Roulette</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;800&display=swap">
   <link rel="stylesheet" href="style.css">
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
@@ -11,12 +14,13 @@
 </head>
 <body>
 <main>
-  <h1>🎱 Pool Roulette</h1>
+  <h1><span class="ball logo" style="--c:#111"><span>8</span></span>Pool Roulette</h1>
   <p id="status" class="status" hidden></p>
 
   <section id="home" hidden>
+    <div id="rack" class="rack" aria-hidden="true"></div>
     <button id="btn-host">Host online game</button>
-    <button id="btn-local">One phone (pass &amp; play)</button>
+    <button id="btn-local" class="tonal">One phone (pass &amp; play)</button>
   </section>
 
   <section id="setup" hidden>
@@ -35,7 +39,8 @@
   </section>
 
   <section id="lobby" hidden>
-    <p>Room <b id="lobby-code"></b> · <span id="lobby-count"></span></p>
+    <p class="room">Room <b id="lobby-code"></b></p>
+    <p id="lobby-count" class="hint"></p>
     <div id="host-box">
       <div id="qr"></div>
       <a id="invite-link"></a>
@@ -49,23 +54,27 @@
 
   <section id="reveal" hidden>
     <p id="reveal-title" class="big"></p>
-    <div id="reveal-balls" class="balls"></div>
+    <div id="reveal-balls" class="balls tray"></div>
     <button id="btn-reveal"></button>
   </section>
 
   <section id="game" hidden>
     <div id="mine-box">
       <h2>Your balls</h2>
-      <div id="my-balls" class="balls"></div>
+      <div id="my-balls" class="balls tray"></div>
     </div>
     <p id="winner" class="winner" hidden></p>
     <h2>Players</h2>
-    <ul id="players"></ul>
+    <ul id="players" class="players"></ul>
     <h2>Table <small>tap a ball when it's pocketed</small></h2>
-    <div id="table" class="table"></div>
+    <div class="rail">
+      <div id="table" class="felt"></div>
+      <i class="pocket tl"></i><i class="pocket tm"></i><i class="pocket tr"></i>
+      <i class="pocket bl"></i><i class="pocket bm"></i><i class="pocket br"></i>
+    </div>
     <div class="row">
-      <button id="btn-undo">Undo</button>
-      <button id="btn-new">New round</button>
+      <button id="btn-undo" class="tonal">Undo</button>
+      <button id="btn-new" class="tonal">New round</button>
     </div>
     <button class="link" data-leave>Leave game</button>
   </section>
