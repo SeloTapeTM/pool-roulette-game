@@ -1,62 +1,23 @@
-// PeerJS transport. The only file to replace when moving to Firebase.
-/* global Peer */
-const PREFIX = 'pool-roulette-v1-';
+// Firebase Realtime Database transport. Each room lives at rooms/<code>; every phone reads and writes it.
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js';
+import { getDatabase, ref, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js';
 
-export function hostRoom(code, onMessage, onStatus) {
-  const conns = new Map(); // playerId -> DataConnection
-  let peer;
+// No sign-in is used, so the database URL is all the SDK needs.
+const db = getDatabase(initializeApp({
+  databaseURL: 'https://pool-roulette-game-default-rtdb.europe-west1.firebasedatabase.app',
+}));
 
-  function start() {
-    onStatus('connecting…');
-    peer = new Peer(PREFIX + code);
-    peer.on('open', () => onStatus('online'));
-    peer.on('connection', conn => {
-      const pid = conn.metadata?.playerId;
-      if (!pid) return conn.close();
-      conn.on('open', () => { conns.set(pid, conn); onMessage(pid, { type: 'hello' }); });
-      conn.on('data', msg => onMessage(pid, msg));
-      conn.on('close', () => { if (conns.get(pid) === conn) conns.delete(pid); });
-    });
-    peer.on('disconnected', () => { if (!peer.destroyed) peer.reconnect(); });
-    peer.on('error', err => {
-      onStatus('error: ' + err.type);
-      // After a host reload the server may still hold our old id for a while.
-      if (err.type === 'unavailable-id') setTimeout(() => { peer.destroy(); start(); }, 3000);
-    });
-  }
+// The database drops empty arrays; put pocketed back.
+const fix = room => room && (room.game ? { ...room, game: { ...room.game, pocketed: room.game.pocketed ?? [] } } : room);
 
-  start();
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && peer.disconnected && !peer.destroyed) peer.reconnect();
+export function openRoom(code, onRoom, onStatus) {
+  const r = ref(db, 'rooms/' + code);
+  let seen = false;
+  onValue(ref(db, '.info/connected'), snap => {
+    if (snap.val()) seen = true;
+    onStatus(snap.val() ? 'online' : seen ? 'offline: changes will sync when you reconnect' : 'connecting…');
   });
-  return { send(pid, msg) { const c = conns.get(pid); if (c?.open) c.send(msg); } };
-}
-
-export function joinRoom(code, playerId, onMessage, onStatus) {
-  const peer = new Peer();
-  let conn = null;
-  let timer = null;
-
-  function connect() {
-    clearTimeout(timer);
-    if (peer.disconnected) { peer.reconnect(); return retry(); }
-    onStatus('connecting…');
-    conn = peer.connect(PREFIX + code, { metadata: { playerId }, reliable: true });
-    conn.on('open', () => onStatus('online'));
-    conn.on('data', onMessage);
-    conn.on('close', retry);
-  }
-  function retry() {
-    onStatus('waiting for host…');
-    clearTimeout(timer);
-    timer = setTimeout(connect, 3000);
-  }
-
-  peer.on('open', connect);
-  peer.on('disconnected', () => { if (!peer.destroyed) peer.reconnect(); });
-  peer.on('error', err => (err.type === 'peer-unavailable' ? retry() : onStatus('error: ' + err.type)));
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && !conn?.open && peer.open) connect();
-  });
-  return { send(msg) { if (conn?.open) { conn.send(msg); return true; } return false; } };
+  onValue(r, snap => onRoom(fix(snap.val())));
+  // fn(room) -> new room. Runs as a transaction, so two phones tapping at once can't overwrite each other.
+  return { update: fn => runTransaction(r, room => fn(fix(room))).then(res => fix(res.snapshot.val())) };
 }

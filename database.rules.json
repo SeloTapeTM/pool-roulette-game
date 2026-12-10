@@ -1,0 +1,11 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": true,
+        ".write": "$code.matches(/^[A-Z2-9]{5}$/)",
+        ".validate": "newData.hasChildren(['size', 'ballsEach', 'players'])"
+      }
+    }
+  }
+}

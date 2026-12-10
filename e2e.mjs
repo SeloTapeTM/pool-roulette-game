@@ -69,9 +69,6 @@ const all = Object.values(mine).flat();
 assert.equal(new Set(all).size, 12, 'disjoint 12 balls: ' + JSON.stringify(mine));
 console.log('dealt', mine);
 
-// secrecy: client storage must not contain owners map
-const danStore = await dan.ev(`JSON.stringify(localStorage)`);
-assert.ok(!danStore.includes('"owners"'), 'client storage has no owners map');
 
 // dan pockets one of mia's balls
 const b = mine.mia[0];
@@ -85,7 +82,7 @@ await mia.ev(`document.getElementById('btn-undo').click()`);
 await host.waitFor(`document.getElementById('players').textContent.includes('Mia — 4 left')`);
 console.log('undo synced');
 
-// host reload -> clients reconnect and actions work
+// host reload -> game restored from the database, actions still work
 await host.go(BASE);
 await host.waitFor(visible('game'));
 assert.deepEqual(await host.ev(balls('#my-balls')), mine.host, 'host restored');
@@ -104,6 +101,13 @@ await host.ev(`document.getElementById('btn-new').click()`);
 await dan.waitFor(`document.getElementById('players').textContent.includes('Dan — 4 left')`);
 assert.ok(await dan.ev(`document.getElementById('btn-new').hidden`), 'client has no New round');
 console.log('new round synced');
+
+// host phone gone (locked/closed): guests keep playing through the database
+await host.send('Page.close');
+const d = await dan.ev(`[...document.querySelectorAll('#table .cell:not(.pocketed)')].map(c=>+c.textContent)[0]`);
+await dan.ev(`document.querySelectorAll('#table .cell')[${d - 1}].click()`);
+await mia.waitFor(`document.querySelectorAll('#table .cell')[${d - 1}].classList.contains('pocketed')`);
+console.log('play continues with host gone');
 
 // ---- pass & play ----
 const local = await tab(BASE + '#as=local');

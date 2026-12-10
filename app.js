@@ -1,5 +1,5 @@
-import { deal, pocket, undo, viewFor, maxBallsEach } from './game.js?v=4';
-import { hostRoom, joinRoom } from './sync.js?v=4';
+import { deal, pocket, undo, viewFor, maxBallsEach } from './game.js?v=5';
+import { openRoom } from './sync.js?v=5';
 
 const $ = id => document.getElementById(id);
 const COLORS = ['#f7c600', '#1f4fd6', '#d62828', '#5b2a86', '#f77f00', '#13803b', '#7a1f1f', '#111'];
@@ -10,8 +10,8 @@ const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(n) ? n : 
 const joinCode = location.hash.match(/join=([A-Z0-9]+)/i)?.[1]?.toUpperCase() ?? null;
 const KEY = `pool-roulette:${joinCode ?? 'main'}:${location.hash.match(/as=(\w+)/)?.[1] ?? ''}`;
 
-// mode: 'local' | 'host' | 'client'. game = full state (local/host only). view = client's latest view.
-let s = { mode: null, me: null, code: null, room: null, game: null, view: null, revealIdx: 0 };
+// mode: 'local' | 'host' | 'client'. Online, room + game mirror the Firebase copy; host = the phone that created it.
+let s = { mode: null, me: null, code: null, room: null, game: null, revealIdx: 0 };
 let link = null;
 let setupMode = null;
 let revealed = false;
@@ -51,7 +51,7 @@ function resume() {
   away = false;
   if (s.mode === 'local') return renderReveal(); // falls through to the game when all revealed
   if (s.mode === 'host') return s.game ? renderGame() : renderLobby();
-  return s.view ? renderGame() : renderLobby();
+  return inGame() ? renderGame() : renderLobby();
 }
 function openSetup(mode) {
   if (hasGame()) {
@@ -97,7 +97,8 @@ function submitSetup() {
     s.me = { id: uid(), name: names[0] };
     s.room = { size: P, ballsEach: B, players: [s.me] };
     save();
-    startHosting();
+    connect();
+    link.update(r => r ?? s.room);
     renderLobby();
   }
 }
@@ -158,7 +159,7 @@ async function share() {
 }
 
 // ---------- game screen ----------
-const currentView = () => (s.mode === 'client' ? s.view : viewFor(s.game, s.mode === 'host' ? s.me.id : null));
+const currentView = () => s.game && viewFor(s.game, s.mode === 'local' ? null : s.me.id);
 function renderGame() {
   if (away) return;
   const v = currentView();
@@ -205,80 +206,50 @@ function renderGame() {
   $('btn-new').hidden = s.mode === 'client';
 }
 function act(msg) {
-  if (s.mode === 'client') {
-    if (!link.send(msg)) alert('Not connected to the host right now. Ask the host to open the game, then try again.');
-    return;
-  }
-  if (msg.type === 'pocket') s.game = pocket(s.game, msg.ball);
-  if (msg.type === 'undo') s.game = undo(s.game);
+  const apply = g => (msg.type === 'pocket' ? pocket(g, msg.ball) : undo(g));
+  if (s.mode !== 'local') return link.update(r => (r?.game ? { ...r, game: apply(r.game) } : r));
+  s.game = apply(s.game);
   save();
   renderGame();
-  if (s.mode === 'host') broadcastState();
 }
 function newRound() {
   if (!confirm('Deal a new round?')) return;
+  if (s.mode !== 'local') return link.update(r => (r?.game ? { ...r, game: deal(r.game.players, r.game.ballsEach) } : r));
   s.game = deal(s.game.players, s.game.ballsEach);
   s.revealIdx = 0;
   save();
-  if (s.mode === 'local') return renderReveal();
-  broadcastState();
-  renderGame();
+  renderReveal();
 }
 
-// ---------- host ----------
-const lobbyMsg = () => ({ type: 'lobby', size: s.room.size, players: s.room.players });
-const sendState = pid => link.send(pid, { type: 'state', view: viewFor(s.game, pid) });
-const others = list => list.filter(p => p.id !== s.me.id);
-function broadcastLobby() { for (const p of others(s.room.players)) link.send(p.id, lobbyMsg()); }
-function broadcastState() { for (const p of others(s.game.players)) sendState(p.id); }
-function startHosting() { link = hostRoom(s.code, onHostMessage, status); }
-function onHostMessage(pid, msg) {
-  const inGame = s.game?.players.some(p => p.id === pid);
-  if (msg.type === 'hello') {
-    if (!s.game) link.send(pid, lobbyMsg());
-    else if (inGame) sendState(pid);
-    else link.send(pid, { type: 'full' });
-  } else if (msg.type === 'join' && !s.game) {
-    const name = String(msg.name ?? '').trim().slice(0, 16) || 'Player';
-    const existing = s.room.players.find(p => p.id === pid);
-    if (existing) existing.name = name;
-    else if (s.room.players.length < s.room.size) s.room.players.push({ id: pid, name });
-    else return link.send(pid, { type: 'full' });
-    save();
-    renderLobby();
-    broadcastLobby();
-  } else if (inGame && (msg.type === 'pocket' || msg.type === 'undo')) {
-    act({ type: msg.type, ball: Number(msg.ball) });
-  }
+// ---------- online: the room lives in Firebase, every phone reads and writes it ----------
+const inGame = () => !!s.game?.players.some(p => p.id === s.me.id);
+function connect() { link = openRoom(s.code, onRoom, status); }
+function onRoom(room) {
+  if (!room) return s.mode === 'client' && status('Room not found. Check the link with the host.');
+  s.room = room;
+  s.game = room.game ?? null;
+  save();
+  if (s.game && !inGame()) status('This game is full or already started.');
+  inGame() ? renderGame() : renderLobby();
 }
 function startGame() {
-  s.game = deal(s.room.players, s.room.ballsEach);
-  save();
-  broadcastState();
-  renderGame();
+  link.update(r => (r && !r.game ? { ...r, game: deal(r.players, r.ballsEach) } : r));
 }
-
-// ---------- client ----------
-function startClient() { link = joinRoom(s.code, s.me.id, onClientMessage, status); }
-function onClientMessage(msg) {
-  if (msg.type === 'lobby') {
-    s.room = msg;
-    if (!msg.players.some(p => p.id === s.me.id)) link.send({ type: 'join', name: s.me.name });
-    save();
-    if (!s.view) renderLobby();
-  } else if (msg.type === 'state') {
-    s.view = msg.view;
-    save();
-    renderGame();
-  } else if (msg.type === 'full') {
-    status('This game is full or already started.');
-  }
+function joinRoomAs() {
+  link.update(r => {
+    if (!r || r.game) return r;
+    const me = r.players.find(p => p.id === s.me.id);
+    if (me) me.name = s.me.name;
+    else if (r.players.length < r.size) r.players.push({ ...s.me });
+    return r;
+  }).then(r => { if (r && !r.players.some(p => p.id === s.me.id)) status('This game is full or already started.'); });
 }
 function submitJoin() {
   s.me.name = $('in-join-name').value.trim().slice(0, 16);
   if (!s.me.name) return $('in-join-name').focus();
   save();
-  startClient();
+  connect();
+  joinRoomAs();
   renderLobby();
 }
 
@@ -303,8 +274,7 @@ document.querySelectorAll('[data-leave]').forEach(b => { b.onclick = leave; });
   if (saved) s = { ...s, ...saved };
   const setupMode = location.hash.match(/setup=(host|local)/)?.[1];
   if (setupMode) { history.replaceState(null, '', location.pathname); if (!hasGame()) return openSetup(setupMode); }
-  if (s.mode === 'host' && s.room) startHosting();
-  if (s.mode === 'client' && s.me?.name) startClient();
+  if ((s.mode === 'host' && s.room) || (s.mode === 'client' && s.me?.name)) connect();
   if (hasGame()) return resume();
   if (joinCode) {
     s = { ...s, mode: 'client', code: joinCode, me: { id: uid(), name: '' } };
