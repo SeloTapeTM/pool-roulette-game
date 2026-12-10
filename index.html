@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-  <script type="module" src="app.js?v=5"></script>
+  <script type="module" src="app.js?v=6"></script>
 </head>
 <body>
 <main>
@@ -20,7 +20,15 @@
     <div id="rack" class="rack" aria-hidden="true"></div>
     <button id="btn-resume" hidden>Back to current game</button>
     <button id="btn-host">Host online game</button>
+    <button id="btn-code" class="tonal">Join with code</button>
     <button id="btn-local" class="tonal">One phone (pass &amp; play)</button>
+  </section>
+
+  <section id="enter-code" hidden>
+    <label>Room code <input id="in-code" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="e.g. 2DPAH"></label>
+    <button id="btn-code-go" disabled>Join</button>
+    <p class="hint">Or scan the host's QR code with your camera app.</p>
+    <button class="link" data-go="home">Back</button>
   </section>
 
   <section id="setup" hidden>

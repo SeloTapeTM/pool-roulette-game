@@ -54,7 +54,13 @@ const join = async (name, as) => {
 };
 const dan = await join('Dan', 2);
 await host.waitFor(`document.getElementById('lobby-count').textContent.startsWith('2/3')`, 30000);
-const mia = await join('Mia', 3);
+const mia = await tab(`${BASE}#as=3`);
+await mia.waitFor(visible('home'));
+await mia.ev(`document.getElementById('btn-code').click(); const i=document.getElementById('in-code');
+  i.value='${code.toLowerCase()}'; i.dispatchEvent(new Event('input')); document.getElementById('btn-code-go').click()`);
+await mia.waitFor(visible('join'));
+assert.equal(await mia.ev(`document.getElementById('join-code').textContent`), code, 'joined by typed code');
+await mia.ev(`document.getElementById('in-join-name').value='Mia'; document.getElementById('btn-join').click()`);
 await host.waitFor(`!document.getElementById('btn-start').disabled`, 30000);
 console.log('lobby full');
 await host.ev(`document.getElementById('btn-start').click()`);

@@ -1,5 +1,5 @@
-import { deal, pocket, undo, viewFor, maxBallsEach } from './game.js?v=5';
-import { openRoom } from './sync.js?v=5';
+import { deal, pocket, undo, viewFor, maxBallsEach } from './game.js?v=6';
+import { openRoom } from './sync.js?v=6';
 
 const $ = id => document.getElementById(id);
 const COLORS = ['#f7c600', '#1f4fd6', '#d62828', '#5b2a86', '#f77f00', '#13803b', '#7a1f1f', '#111'];
@@ -256,6 +256,13 @@ function submitJoin() {
 // ---------- wiring + boot ----------
 $('btn-host').onclick = () => openSetup('host');
 $('btn-local').onclick = () => openSetup('local');
+$('btn-code').onclick = () => { show('enter-code'); $('in-code').focus(); };
+$('in-code').oninput = e => {
+  e.target.value = e.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, ''); // room code alphabet
+  $('btn-code-go').disabled = e.target.value.length !== 5;
+};
+$('in-code').onkeydown = e => { if (e.key === 'Enter') $('btn-code-go').click(); };
+$('btn-code-go').onclick = () => { location.hash = 'join=' + $('in-code').value; location.reload(); };
 $('in-players').oninput = $('in-balls').oninput = renderSetup;
 $('btn-setup-go').onclick = submitSetup;
 $('btn-join').onclick = submitJoin;
